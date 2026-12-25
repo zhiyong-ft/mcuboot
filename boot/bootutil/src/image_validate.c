@@ -44,7 +44,9 @@
 #include "bootutil/enc_key.h"
 #endif
 #if defined(MCUBOOT_SIGN_RSA)
+#if !defined(MCUBOOT_USE_PSA_CRYPTO)
 #include "mbedtls/rsa.h"
+#endif
 #endif
 #if defined(MCUBOOT_SIGN_EC256)
 #include "mbedtls/ecdsa.h"

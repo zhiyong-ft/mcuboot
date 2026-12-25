@@ -44,7 +44,11 @@
 #define TINYCRYPT   1
 
 #if (MCUBOOT_CRYPTO_BACKEND == MBEDTLS)
+#if defined(__has_include) && __has_include("tf-psa-crypto/version.h")
+#define MCUBOOT_USE_PSA_CRYPTO      // mbed TLS 4: PSA is the only crypto interface
+#else
 #define MCUBOOT_USE_MBED_TLS
+#endif
 #elif (MCUBOOT_CRYPTO_BACKEND == TINYCRYPT)
 /**
  * XXX TinyCrypt is currently not supported by Mbed-OS due to build conflicts.
