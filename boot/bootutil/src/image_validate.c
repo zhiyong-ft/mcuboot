@@ -159,6 +159,8 @@ bootutil_img_hash(struct enc_key_data *enc_state, int image_index,
         }
 #endif
         bootutil_sha_update(&sha_ctx, tmp_buf, blk_sz);
+
+        MCUBOOT_WATCHDOG_FEED();
     }
 #endif /* MCUBOOT_RAM_LOAD */
     bootutil_sha_finish(&sha_ctx, hash_result);

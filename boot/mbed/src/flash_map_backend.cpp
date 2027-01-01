@@ -26,6 +26,7 @@
 #include "blockdevice/BlockDevice.h"
 #include "FlashIAP/FlashIAPBlockDevice.h"
 
+#include "mcuboot_config/mcuboot_config.h"
 #include "mcuboot_config/mcuboot_logging.h"
 
 #include "bootutil_priv.h"
@@ -196,7 +197,29 @@ int flash_area_write(const struct flash_area* fap, uint32_t off, const void* src
 
 int flash_area_erase(const struct flash_area* fap, uint32_t off, uint32_t len) {
     mbed::BlockDevice* bd = flash_map_bd[fap->fa_id];
-    return bd->erase(off, len);
+
+    /* Erasing a whole slot takes longer than the watchdog allows, so erase it
+     * in steps of at least 64 KB (one 128 KB sector on the H743) and feed the
+     * watchdog after each. Steps of 64 KB keep the fast block erase of external
+     * SPI flash. */
+    const uint32_t end = off + len;
+    while (off < end) {
+        uint32_t step = 0;
+        while (step < 0x10000 && off + step < end) {
+            const bd_size_t sector = bd->get_erase_size(off + step);
+            if (sector == 0) {
+                return -1;
+            }
+            step += (uint32_t) sector;
+        }
+        const int rc = bd->erase(off, step);
+        if (rc != 0) {
+            return rc;
+        }
+        MCUBOOT_WATCHDOG_FEED();
+        off += step;
+    }
+    return 0;
 }
 
 uint32_t flash_area_align(const struct flash_area* fap) {
