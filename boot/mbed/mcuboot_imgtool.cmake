@@ -77,6 +77,10 @@ function(_mcuboot_generate_image TARGET IMAGE_TYPE IMAGE_BASE_PATH)
 
   if(${IMAGE_TYPE} STREQUAL "update" AND "MCUBOOT_ENCRYPT_RSA=1" IN_LIST MBED_CONFIG_DEFINITIONS)
     set(IMGTOOL_EXTRA_ARGS --encrypt ${MCUBOOT_ENCRYPTION_KEY_ABSPATH})
+  elseif(${IMAGE_TYPE} STREQUAL "initial" AND "MCUBOOT_ENCRYPT_RSA=1" IN_LIST MBED_CONFIG_DEFINITIONS)
+    # If encryption is enabled, generate unencrypted initial image which supports encryption.
+    # See https://github.com/mbed-ce/mbed-os/issues/401#issuecomment-2567099213
+    set(IMGTOOL_EXTRA_ARGS --encrypt ${MCUBOOT_ENCRYPTION_KEY_ABSPATH} --clear)
   else()
     set(IMGTOOL_EXTRA_ARGS "")
   endif()
@@ -144,7 +148,9 @@ function(mcuboot_generate_initial_image TARGET) # optional 2nd arg: initial imag
   math(EXPR MBED_UPLOAD_BASE_ADDR "${MBED_UPLOAD_BASE_ADDR} - ${HEADER_SIZE_HEX}" OUTPUT_FORMAT HEXADECIMAL)
 
   gen_upload_target(${TARGET}-initial-image ${INITIAL_IMAGE_BASE_PATH}.bin)
-  add_dependencies(flash-${TARGET}-initial-image ${TARGET})
+  if(TARGET flash-${TARGET}-initial-image)
+    add_dependencies(flash-${TARGET}-initial-image ${TARGET})
+  endif()
 endfunction(mcuboot_generate_initial_image)
 
 #
@@ -211,3 +217,22 @@ function(mcuboot_generate_encryption_key_file ENC_KEY_C_PATH)
     VERBATIM
   )
 endfunction(mcuboot_generate_encryption_key_file)
+
+#
+# Extract the public key into pem format from the private encryption key user provided
+#
+function(mcuboot_generate_encryption_pub_key_file, ENC_PUB_KEY_PEM_PATH)
+  add_custom_command(
+    OUTPUT ${ENC_PUB_KEY_PEM_PATH}
+    COMMAND
+      ${Python3_EXECUTABLE} -m imgtool.main
+      getpub
+      --key ${MCUBOOT_SIGNING_KEY_ABSPATH}
+      > ${ENC_KEY_C_PATH}
+
+    DEPENDS ${MCUBOOT_SIGNING_KEY_ABSPATH}
+    COMMENT "Converting encryption key to C source..."
+    WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
+    VERBATIM
+  )
+endfunction(mcuboot_generate_encryption_pub_key_file)
